@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /debug
+Disallow: /api
+Disallow: /messagerie
+Disallow: /profil
+Disallow: /chat
+Disallow: /abonnements
+
+Sitemap: https://xlibertine.com/sitemap.xml
