@@ -2,39 +2,61 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { utilisateurActuel } from '@/lib/auth-serveur';
 import { isPremium } from '@/lib/premium';
+import { createServiceRoleClient, ServiceRoleKeyManquanteError } from '@/lib/supabase';
 
 /**
- * GET /api/profiles/[id] — profil public d'un membre.
+ * GET /api/profiles/[id] — perfil público de um membro.
  *
- * Ouvert à tout membre connecté (Premium ou non). Ne renvoie que les champs
- * publics (jamais email, phone, stripe_customer_id, etc.). Inclut un
- * indicateur "likedByMe" pour le bouton Like.
+ * Membro conectado (Premium ou não): campos públicos + indicador
+ * "likedByMe" para o botão Like.
  *
- * Paywall « albums privés » appliqué ICI, côté serveur (la UI seule
- * n'était que cosmétique : les URLs complètes partaient à tout member).
- * Un membre FREE ne reçoit que la photo de couverture ; les URLs des
- * autres photos de l'album ne sortent jamais de l'API. Seul le total
- * (totalPhotos) l'informe de l'existence des photos réservées.
+ * Visitante sem sessão: vitrine pública (decisão do dono, 14-12) — vê
+ * exactamente o que um membro FREE vê: os campos públicos e apenas a
+ * foto de capa. A base de dados continua fechada a `anon` (015/017):
+ * esta leitura corre NO SERVIDOR com a chave de serviço, e o PostgREST
+ * nunca fica mais aberto do que está em produção.
+ *
+ * Paywall « albums privés » aplicado AQUI, lado servidor (a UI só nunca
+ * foi além de cosmético): fora de Premium, as URLs das fotos que não
+ * são capa nunca saem do servidor — só o total (totalPhotos) informa
+ * da existência das fotos reservadas. O bloqueio entre membros segue
+ * a valer: do bloco do outro, o perfil «não existe» (404 genérico).
  */
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
 
     const auth = await utilisateurActuel();
-    if (!auth.ok) return auth.reponse;
+    const visitante = !auth.ok;
 
-    const supabase = await createServerSupabaseClient();
+    let supabase: any;
+    if (visitante) {
+      try {
+        supabase = createServiceRoleClient();
+      } catch (e) {
+        if (e instanceof ServiceRoleKeyManquanteError) {
+          // Sem chave de serviço, a vitrina fecha-se com 404 genérico em
+          // vez de rebentar a 500 por falta de uma variável de ambiente.
+          return NextResponse.json({ error: 'Profil introuvable' }, { status: 404 });
+        }
+        throw e;
+      }
+    } else {
+      supabase = await createServerSupabaseClient();
+    }
 
-    // Bloqueio persistente: se o dono deste perfil ME bloqueou, para mim o
-    // perfil «não existe» (404 genérico — sem revelar o bloqueio).
-    const { data: bloqueMe } = await supabase
-      .from('blocked_users')
-      .select('id')
-      .eq('user_id', id)
-      .eq('blocked_id', auth.user.id)
-      .limit(1);
-    if (bloqueMe && bloqueMe.length > 0) {
-      return NextResponse.json({ error: 'Profil introuvable' }, { status: 404 });
+    if (!visitante) {
+      // Bloqueio persistente: se o dono deste perfil ME bloqueou, para mim o
+      // perfil «não existe» (404 genérico — sem revelar o bloqueio).
+      const { data: bloqueMe } = await supabase
+        .from('blocked_users')
+        .select('id')
+        .eq('user_id', id)
+        .eq('blocked_id', auth.user.id)
+        .limit(1);
+      if (bloqueMe && bloqueMe.length > 0) {
+        return NextResponse.json({ error: 'Profil introuvable' }, { status: 404 });
+      }
     }
 
     // Profil public (champs publics uniquement).
@@ -60,8 +82,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     }
 
     // Album photo (table photos). Paywall côté serveur : hors Premium,
-    // seules les photos de couverture sont renvoyées — les URLs de l'album
-    // complet ne quittent jamais le serveur.
+    // seules les photos de couverture sont renvoyées — pour les FREE
+    // comme pour les visiteurs (la vitrine ne voit pas plus qu'un FREE).
     const { data: fotos } = await supabase
       .from('photos')
       .select('id, url, is_cover, display_order')
@@ -69,17 +91,23 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       .order('display_order', { ascending: true });
     const todasFotos = fotos ?? [];
     const todosFotosCount = todasFotos.length;
-    const photos = isPremium(auth.user)
+    const premium = !visitante && isPremium(auth.user);
+    const photos = premium
       ? todasFotos
       : todasFotos.filter((p: any) => p.is_cover);
 
-    // Est-ce que j'ai déjà liké ce profil ?
-    const { data: monLike } = await supabase
-      .from('likes')
-      .select('id')
-      .eq('user_id', auth.user.id)
-      .eq('liked_user_id', id)
-      .maybeSingle();
+    // Déjà liké ce profil ? (un visiteur n'a pas de like — il n'a pas de
+    // session; le bouton le mène à la création de compte côté UI.)
+    let monLike: any = null;
+    if (!visitante) {
+      const { data: like } = await supabase
+        .from('likes')
+        .select('id')
+        .eq('user_id', auth.user.id)
+        .eq('liked_user_id', id)
+        .maybeSingle();
+      monLike = like;
+    }
 
     return NextResponse.json(
       {

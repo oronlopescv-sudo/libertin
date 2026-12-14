@@ -51,7 +51,12 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const isProtected = PROTECTED_ROUTES.some((route) => pathname.startsWith(route));
+  // Vitrine pública: /profil/<id> abre para visitantes (decisão do dono,
+  // 14-12) — ver perfil não obriga conta; contactar, sim. /profil a seco
+  // é o editor do próprio perfil e continua a pedir sessão.
+  const vitrinePublica = /^\/profil\/[^/]+\/?$/.test(pathname);
+  const isProtected = !vitrinePublica
+    && PROTECTED_ROUTES.some((route) => pathname.startsWith(route));
 
   // Page protégée sans session valide -> connexion requise.
   if (isProtected && !user) {

@@ -85,10 +85,8 @@ export default function ProfileDetailPage() {
   };
 
   useEffect(() => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
+    // Vitrine pública: a busca já corre SEM sessão — o visitante vê o
+    // perfil (só a capa, igual a um FREE) e só o contacto fica fechado.
     const charger = async () => {
       try {
         const res = await fetchResilient(`/api/profiles/${profileId}`);
@@ -108,11 +106,11 @@ export default function ProfileDetailPage() {
       }
     };
     charger();
-  }, [profileId, user]);
+  }, [profileId]);
 
   const handleLike = async () => {
     if (!user) {
-      router.push('/login');
+      router.push('/register');
       return;
     }
     setEnvoiLike(true);
@@ -139,7 +137,9 @@ export default function ProfileDetailPage() {
 
   const handleOpenMessage = async () => {
     if (!user) {
-      router.push('/login');
+      // Contactar exige conta — para o visitante, o caminho é criar a
+      // conta gratuita (o like/mensagem continua a exigir Premium depois).
+      router.push('/register');
       return;
     }
     setEnvoiMessage(true);
@@ -176,26 +176,6 @@ export default function ProfileDetailPage() {
         <Navbar />
         <div className="flex items-center justify-center min-h-[80vh] text-white">
           Chargement...
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-[#12091A] to-[#1C102B]">
-        <Navbar />
-        <div className="flex items-center justify-center min-h-[80vh] px-4">
-          <div className="max-w-md text-center space-y-6">
-            <h1 className="text-3xl font-bold text-white">Profil</h1>
-            <p className="text-zinc-400">Connectez-vous pour voir ce profil.</p>
-            <Link
-              href="/login"
-              className="inline-block py-3 px-6 bg-gradient-to-r from-[#D4145A] to-[#E86B7A] rounded-lg font-semibold text-white"
-            >
-              Se connecter
-            </Link>
-          </div>
         </div>
       </div>
     );
@@ -267,14 +247,14 @@ export default function ProfileDetailPage() {
               <p className="text-sm font-semibold text-white">
                 {totalFotos - photos.length} photo{totalFotos - photos.length > 1 ? 's' : ''} supplémentaire
                 {totalFotos - photos.length > 1 ? 's' : ''} réservée
-                {totalFotos - photos.length > 1 ? 's' : ''} aux membres Premium
+                {totalFotos - photos.length > 1 ? 's' : ''} {user ? 'aux membres Premium' : 'aux membres'}
               </p>
               <Link
-                href="/abonnements"
+                href={user ? '/abonnements' : '/register'}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#D4145A] text-white text-xs font-bold shadow-md"
               >
                 <Crown className="w-4 h-4" />
-                <span>Déflouter (à partir de 9€/mois)</span>
+                <span>{user ? 'Déflouter (à partir de 9€/mois)' : 'Créer un compte gratuit'}</span>
               </Link>
             </div>
           )}
@@ -363,25 +343,33 @@ export default function ProfileDetailPage() {
                 {envoiMessage ? '...' : 'Message'}
               </button>
             </div>
-            {!isPremium && user.role !== 'admin' && (
-              <p className="text-[11px] text-amber-300/80 text-center">
-                Le like et l&apos;envoi de messages nécessitent un Pass Premium.
+            {!user ? (
+              <p className="text-[11px] text-zinc-400 text-center">
+                Créez votre compte gratuit pour liker et envoyer des messages.
               </p>
+            ) : (
+              !isPremium && user.role !== 'admin' && (
+                <p className="text-[11px] text-amber-300/80 text-center">
+                  Le like et l&apos;envoi de messages nécessitent un Pass Premium.
+                </p>
+              )
             )}
 
-            {/* Signaler ce membre */}
-            <div className="pt-2 border-t border-[#2C1B3D]">
-              <button
-                onClick={() => {
-                  setSignalerOuvert(true);
-                  setSignalerMessage(null);
-                }}
-                className="text-[11px] text-zinc-500 hover:text-rose-400 inline-flex items-center gap-1.5 transition-colors"
-              >
-                <Flag className="w-3 h-3" />
-                Signaler ce membre
-              </button>
-            </div>
+            {/* Signaler ce membre — só para membros: o visitante não tem sessão. */}
+            {user && (
+              <div className="pt-2 border-t border-[#2C1B3D]">
+                <button
+                  onClick={() => {
+                    setSignalerOuvert(true);
+                    setSignalerMessage(null);
+                  }}
+                  className="text-[11px] text-zinc-500 hover:text-rose-400 inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <Flag className="w-3 h-3" />
+                  Signaler ce membre
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
