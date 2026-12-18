@@ -61,6 +61,32 @@ export function ChatBox({ groupId, groupName, memberCount }: ChatBoxProps) {
   const [bloqueadosPorMim, setBloqueadosPorMim] = useState<Set<string>>(new Set());
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Photos de couverture actuelles par userId, remplies par loadMessages et
+  // l'envoi : les messages (colonne user_avatar de la table, figée à
+  // l'envoi) ne doivent plus décider de l'avatar affiché dans le chat.
+  const avataresRef = useRef<Map<string, string>>(new Map());
+
+  // Avatar inconnu (premier message d'un membre pas encore vu) : une seule
+  // requête, mise en cache, jamais bloquante pour le message.
+  const resolverAvatar = useCallback(async (userId: string): Promise<string | undefined> => {
+    const cache = avataresRef.current;
+    const connu = cache.get(userId);
+    if (connu) return connu;
+    try {
+      const res = await fetch(`/api/profiles/${userId}`);
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        const capa = (data?.photos ?? []).find((p: any) => p.isCover)?.url;
+        if (capa) {
+          cache.set(userId, capa);
+          return capa;
+        }
+      }
+    } catch {
+      /* sans réseau : placeholder */
+    }
+    return undefined;
+  }, []);
 
   const EMOJIS = ['🥂', '🌶️', '💋', '🍸', '✨', '🔥', '🖤', '🍓', '🔒', '🌹'];
 
@@ -77,6 +103,9 @@ export function ChatBox({ groupId, groupName, memberCount }: ChatBoxProps) {
       if (res.ok) {
         setAccesRefuse(false);
         setMessages(data.messages ?? []);
+        (data.messages ?? []).forEach((m: Message) => {
+          if (m.userAvatar) avataresRef.current.set(m.userId, m.userAvatar);
+        });
       } else if (res.status === 403) {
         // Non-membre du groupe (le gate Premium ne s'applique qu'à l'envoi).
         setAccesRefuse(true);
@@ -121,16 +150,26 @@ export function ChatBox({ groupId, groupName, memberCount }: ChatBoxProps) {
         },
         (payload: any) => {
           const row = payload.new as any;
-          appendMessage({
-            id: row.id,
-            userId: row.user_id,
-            userName: row.user_name ?? 'Anonyme',
-            userAvatar: row.user_avatar ?? undefined,
-            groupId: row.group_id,
-            content: row.content,
-            mediaUrl: row.media_url ?? undefined,
-            createdAt: row.created_at,
-          });
+          // Photo de couverture actuelle du membre (cache, sinon une seule
+          // requête) — le snapshot `user_avatar` n'est qu'un secours.
+          void (async () => {
+            const avatar =
+              avataresRef.current.get(row.user_id) ??
+              (await resolverAvatar(row.user_id)) ??
+              row.user_avatar ??
+              undefined;
+            if (avatar) avataresRef.current.set(row.user_id, avatar);
+            appendMessage({
+              id: row.id,
+              userId: row.user_id,
+              userName: row.user_name ?? 'Anonyme',
+              userAvatar: avatar,
+              groupId: row.group_id,
+              content: row.content,
+              mediaUrl: row.media_url ?? undefined,
+              createdAt: row.created_at,
+            });
+          })();
         }
       )
       .subscribe();
@@ -269,7 +308,11 @@ export function ChatBox({ groupId, groupName, memberCount }: ChatBoxProps) {
       if (res.ok) {
         setInputContent('');
         clearPendingMedia();
-        if (data.message) appendMessage(data.message);
+        if (data.message) {
+          if (data.message.userAvatar)
+            avataresRef.current.set(data.message.userId, data.message.userAvatar);
+          appendMessage(data.message);
+        }
         playSendSound();
       } else if (res.status === 403 && data.premiumRequired) {
         setUpgradeModalOpen(true);

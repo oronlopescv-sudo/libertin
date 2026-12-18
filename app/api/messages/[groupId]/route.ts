@@ -16,6 +16,30 @@ import { utilisateurActuel, utilisateurPremium } from '@/lib/auth-serveur';
  * On lit maintenant les bonnes colonnes et on renvoie du camelCase au client.
  */
 
+/**
+ * Photo de couverture ACTUELLE de chaque membre (table photos, is_cover).
+ * La colonne `user_avatar` de `messages` figeait l'expéditeur au moment de
+ * l'envoi : l'envoi ne la remplit même pas, et changer sa photo de profil
+ * ne changeait rien au chat (placeholder Unsplash affiché à la place).
+ */
+async function fotosCapaAtuais(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  ids: string[]
+): Promise<Map<string, string>> {
+  const mapa = new Map<string, string>();
+  const unicos = [...new Set(ids.filter(Boolean))];
+  if (unicos.length === 0) return mapa;
+  const { data } = await supabase
+    .from('photos')
+    .select('user_id, url')
+    .in('user_id', unicos)
+    .eq('is_cover', true);
+  (data ?? []).forEach((p: any) => {
+    if (p.url) mapa.set(p.user_id, p.url);
+  });
+  return mapa;
+}
+
 /** Vérifie que l'utilisateur appartient bien au groupe. */
 async function estMembre(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
@@ -76,9 +100,18 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ gro
       );
     }
 
+    // Avatars à jour : photo de couverture courante, snapshot en secours.
+    const fotos = await fotosCapaAtuais(
+      supabase,
+      (messages ?? []).map((m: any) => m.user_id)
+    );
+
     return NextResponse.json({
       groupId,
-      messages: (messages ?? []).map(mapMessage),
+      messages: (messages ?? []).map((row: any) => ({
+        ...mapMessage(row),
+        userAvatar: fotos.get(row.user_id) ?? row.user_avatar ?? null,
+      })),
     });
   } catch (err) {
     console.error('[messages GET]', err);
@@ -179,6 +212,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gro
       );
     }
 
+    // Photo de couverture actuelle de l'expéditeur (voir fotosCapaAtuais).
+    const fotosProximas = await fotosCapaAtuais(supabase, [auth.user.id]);
+
     // Notifier les autres membres du groupe (best-effort : jamais bloquant).
     // Inseridas via service_role: a tabela não abre INSERT a membros (013) —
     // ninguém cria notificações em nome próprio via REST direto.
@@ -211,7 +247,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gro
       console.warn('[messages POST notif]', notifErr);
     }
 
-    return NextResponse.json({ success: true, message: mapMessage(message) });
+    return NextResponse.json({
+      success: true,
+      message: {
+        ...mapMessage(message),
+        userAvatar: fotosProximas.get(auth.user.id) ?? message.user_avatar ?? null,
+      },
+    });
   } catch (err) {
     console.error('[messages POST]', err);
     return NextResponse.json({ error: "Erreur lors de l'envoi du message" }, { status: 500 });
