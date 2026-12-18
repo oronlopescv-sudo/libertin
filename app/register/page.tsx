@@ -27,6 +27,10 @@ export default function RegisterPage() {
   const router = useRouter();
   const { register, user, isLoading: authLoading } = useAuth();
   const [step, setStep] = useState<1 | 2>(1);
+  // Écran de bienvenue (texto do dono, 18-12) : o formulário só abre no
+  // «Commencer». Guarda-se em sessão de página — o recarregamento reabre o
+  // ecrã, o que é aceitável para uma página de entrada.
+  const [boasVindas, setBoasVindas] = useState(true);
 
   // Déjà connecté : proposer de créer un compte n'a aucun sens. Sans cette
   // redirection, la navbar affiche le compte connecté pendant que la page
@@ -277,6 +281,52 @@ export default function RegisterPage() {
 
       <main className="flex-1 flex items-center justify-center p-4 py-12">
         <div className="w-full max-w-xl bg-[#1C102B] border border-[#2C1B3D] rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
+          {/* ÉCRAN DE BIENVENUE — texto do dono (18-12): o formulário só abre
+              no «Commencer», para o membro chegar preparado e não atordoado. */}
+          {boasVindas && !inscriptionValidee ? (
+            <div className="text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#D4145A] to-[#E86B7A] flex items-center justify-center mx-auto shadow-lg shadow-[#D4145A]/25">
+                <Flame className="w-7 h-7 text-white fill-white" />
+              </div>
+              <h2 className="text-xl font-extrabold text-white">
+                🔥 Bienvenue sur XLibertine !
+              </h2>
+              <p className="text-sm text-zinc-200 font-medium leading-relaxed">
+                Ici, les fantasmes prennent vie. Sans tabous, sans jugements et
+                sans préjugés.
+              </p>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Un espace réservé aux adultes qui souhaitent explorer leurs
+                envies, vivre leurs fantasmes, tenter de nouvelles expériences
+                et faire des rencontres authentiques.
+              </p>
+              <div className="flex justify-center">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-950/70 border border-rose-800/50 text-rose-200 text-xs font-bold">
+                  🔞 18 ans et plus uniquement
+                </span>
+              </div>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Si tu as peur d&apos;assumer tes désirs, de sortir de ta zone de
+                confort ou de vivre tes fantasmes, alors cet endroit n&apos;est
+                peut-être pas fait pour toi.
+              </p>
+              <p className="text-sm text-zinc-200 font-medium">
+                Ici, sois libre, sois audacieux, sois simplement toi-même.
+              </p>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Le respect, le consentement et la discrétion sont essentiels.
+              </p>
+              <button
+                type="button"
+                onClick={() => setBoasVindas(false)}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-[#D4145A] to-[#E86B7A] text-white font-bold text-sm hover:opacity-95 shadow-lg shadow-[#D4145A]/25 flex items-center justify-center gap-2"
+              >
+                Ose être toi-même — commencer
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <>
           {/* Header */}
           <div className="text-center space-y-2">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#D4145A] to-[#E86B7A] flex items-center justify-center mx-auto shadow-lg shadow-[#D4145A]/25">
@@ -717,6 +767,8 @@ export default function RegisterPage() {
             </form>
           )}
 
+            </>
+          )}
           <div className="text-center text-xs text-zinc-400 pt-2 border-t border-[#2C1B3D]">
             Déjà inscrit ?{' '}
             <Link href="/login" className="text-[#E86B7A] font-bold hover:underline">
