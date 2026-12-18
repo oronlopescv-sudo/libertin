@@ -20,10 +20,10 @@ Podem fazer:
 
 Bloqué:
 ```
-❌ VER PERFIS (/decouvrir)
 ❌ ENVIAR MENSAGENS (/chat/[groupId])
 ❌ CRIAR GRUPOS (/api/groups POST)
-❌ PARTICIPAR EM GRUPOS (/api/groups/join)
+(VAR — VER PERFIS /decouvrir e JUNTAR A GRUPOS estão ABERTOS a FREE no código medido 18-12, aqui estava desatualizado)
+❌ PARTICIPAR EM GRUPOS (/api/groups/join) ABERTO a FREE (medido 18-12)
 ✅ UPLOAD DE FOTOS (/api/photos/upload) — grátis desde 18-12 (decisão do dono: a foto de perfil é de membros; o paywall fica no contacto/mensagens)
 ❌ CRIAR/PARTICIPAR EVENTOS (/eventos)
 ```
