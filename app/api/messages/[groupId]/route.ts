@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createServiceRoleClient } from '@/lib/supabase';
 import { utilisateurActuel, utilisateurPremium } from '@/lib/auth-serveur';
+import { sendEmailMensagem } from '@/lib/email';
 
 /**
  * Messages d'un groupe.
@@ -245,6 +246,42 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gro
       }
     } catch (notifErr) {
       console.warn('[messages POST notif]', notifErr);
+    }
+
+    // Email para quem está FORA do site (decisão do dono 18-12): só DMs —
+    // chat de grupo gera tempestade de caixa. Cooldown e "ativo agora" são
+    // decididos dentro do sendEmailMensagem; falha nunca bloqueia o envio.
+    if (categoria?.category === 'private_dm') {
+      try {
+        const { data: outrosEmail } = await supabase
+          .from('group_memberships')
+          .select('user_id')
+          .eq('group_id', groupId)
+          .neq('user_id', auth.user.id)
+          .limit(1);
+        const alvo = (outrosEmail ?? [])[0]?.user_id;
+        if (alvo) {
+          const servicoEmail = createServiceRoleClient();
+          const { data: perfilAlvo } = await servicoEmail
+            .from('profiles')
+            .select('username, email')
+            .eq('id', alvo)
+            .maybeSingle();
+          if (perfilAlvo?.email) {
+            const emailAlvo: string = perfilAlvo.email;
+            const { data: authAlvo } = await servicoEmail.auth.admin.getUserById(alvo);
+            const ultimo = authAlvo?.user?.last_sign_in_at;
+            await sendEmailMensagem(emailAlvo, {
+              remetente: auth.user.username ?? 'Um membro',
+              url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://xlibertine.com'}/chat/${groupId}`,
+              ultimaAtividadeAtrasMs: ultimo ? Date.now() - new Date(ultimo).getTime() : null,
+              previsu: content,
+            });
+          }
+        }
+      } catch (emailErr) {
+        console.warn('[messages POST email]', emailErr);
+      }
     }
 
     return NextResponse.json({

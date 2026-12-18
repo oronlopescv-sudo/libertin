@@ -495,3 +495,118 @@ export async function sendGroupInvitationEmail(
     html,
   });
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Notificações por email: mensagem do chat (DM) e like — decisão do dono
+// (18-12). Regras anti-spam: (1) só a quem NÃO está no site há poucos
+// minutos — quem está online recebe o sino em tempo real e nada por email;
+// (2) cooldown em memória (45 min por mensagem, 24 h por like do mesmo
+// remetente); (3) nunca bloqueiam a ação que as origina.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const ATIVO_AGORA_MS = 12 * 60 * 1000;
+const cooldown = new Map<string, number>();
+
+function janelaLivre(chave: string, janelaMs: number): boolean {
+  const agora = Date.now();
+  if ((cooldown.get(chave) ?? 0) > agora) return false;
+  cooldown.set(chave, agora + janelaMs);
+  return true;
+}
+
+function ativoAgora(ultimaAtividadeAtrasMs: number | null): boolean {
+  return ultimaAtividadeAtrasMs !== null && ultimaAtividadeAtrasMs < ATIVO_AGORA_MS;
+}
+
+/** Email «tem uma nova mensagem» — DMs do chat, offline + cooldown. */
+export async function sendEmailMensagem(
+  para: string,
+  dados: { remetente: string; url: string; ultimaAtividadeAtrasMs?: number | null; previsu?: string }
+): Promise<boolean> {
+  if (ativoAgora(dados.ultimaAtividadeAtrasMs ?? null)) return false;
+  if (!janelaLivre(`msg:${para}`, 45 * 60 * 1000)) return false;
+
+  const bruto = (dados.previsu ?? '').trim();
+  const corte = bruto.length > 140 ? `${bruto.slice(0, 140)}…` : bruto;
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <style>
+          body { font-family: Arial, sans-serif; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: linear-gradient(135deg, #D4145A, #E86B7A); color: white; padding: 20px; border-radius: 8px; text-align: center; }
+          .content { padding: 20px 0; }
+          .button { display: inline-block; background: #D4145A; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 20px 0; }
+          .msg { background: #faf5fa; border: 1px solid #eee; border-radius: 8px; padding: 14px; font-size: 14px; }
+          .footer { color: #999; font-size: 12px; margin-top: 30px; border-top: 1px solid #ddd; padding-top: 20px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header"><h1>💬 Nova mensagem de ${dados.remetente}</h1></div>
+          <div class="content">
+            <p class="msg">${corte ? `«${corte}»` : 'Enviou-te uma mensagem na conversa.'}</p>
+            <p>Estavas offline — a conversa espera-te:</p>
+            <a href="${dados.url}" class="button">Abrir a conversa</a>
+          </div>
+          <div class="footer">
+            <p>Recebeste este email porque ${dados.remetente} escreveu-te em xlibertine.com enquanto estavas fora.</p>
+            <p>© 2026 xlibertine — Todos os direitos reservados.</p>
+          </div>
+        </div>
+      </body>
+    </html>
+  `;
+
+  return sendEmail({
+    to: para,
+    subject: `💬 ${dados.remetente} te enviou uma mensagem — xlibertine`,
+    html,
+  });
+}
+
+/** Email «alguém gostou do teu perfil» — like novo, offline + cooldown. */
+export async function sendEmailLike(
+  para: string,
+  dados: { remetente: string; url: string; ultimaAtividadeAtrasMs?: number | null }
+): Promise<boolean> {
+  if (ativoAgora(dados.ultimaAtividadeAtrasMs ?? null)) return false;
+  if (!janelaLivre(`like:${para}`, 24 * 60 * 60 * 1000)) return false;
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <style>
+          body { font-family: Arial, sans-serif; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: linear-gradient(135deg, #D4145A, #E86B7A); color: white; padding: 20px; border-radius: 8px; text-align: center; }
+          .content { padding: 20px 0; }
+          .button { display: inline-block; background: #D4145A; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin: 20px 0; }
+          .footer { color: #999; font-size: 12px; margin-top: 30px; border-top: 1px solid #ddd; padding-top: 20px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header"><h1>❤️ ${dados.remetente} gostou do teu perfil!</h1></div>
+          <div class="content">
+            <p>Curioso? Vê quem é e decide se queres retribuir:</p>
+            <a href="${dados.url}" class="button">Ver o perfil</a>
+          </div>
+          <div class="footer">
+            <p>Recebeste este email porque ${dados.remetente} gostou do teu perfil em xlibertine.com.</p>
+            <p>© 2026 xlibertine — Todos os direitos reservados.</p>
+          </div>
+        </div>
+      </body>
+    </html>
+  `;
+
+  return sendEmail({
+    to: para,
+    subject: `❤️ ${dados.remetente} gostou do teu perfil — xlibertine`,
+    html,
+  });
+}

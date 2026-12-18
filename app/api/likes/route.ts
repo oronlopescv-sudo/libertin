@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createServiceRoleClient } from '@/lib/supabase';
 import { utilisateurActuel } from '@/lib/auth-serveur';
+import { sendEmailLike } from '@/lib/email';
 
 /**
  * Liker un profil.
@@ -94,6 +95,30 @@ export async function POST(req: NextRequest) {
       });
     } catch (notifErr) {
       console.warn('[likes POST notif]', notifErr);
+    }
+
+    // Email do like para quem está fora do site (decisão do dono 18-12).
+    // Regra anti-spam (ativo-agora + cooldown 24 h) no sendEmailLike; falha
+    // não bloqueia o like nem a resposta.
+    try {
+      const servicoEmail = createServiceRoleClient();
+      const { data: perfilAlvo } = await servicoEmail
+        .from('profiles')
+        .select('username, email')
+        .eq('id', likedUserId)
+        .maybeSingle();
+      if (perfilAlvo?.email) {
+        const emailAlvo: string = perfilAlvo.email;
+        const { data: authAlvo } = await servicoEmail.auth.admin.getUserById(likedUserId);
+        const ultimo = authAlvo?.user?.last_sign_in_at;
+        await sendEmailLike(emailAlvo, {
+          remetente: auth.user.username ?? 'Um membro',
+          url: `${process.env.NEXT_PUBLIC_APP_URL || 'https://xlibertine.com'}/profil/${auth.user.id}`,
+          ultimaAtividadeAtrasMs: ultimo ? Date.now() - new Date(ultimo).getTime() : null,
+        });
+      }
+    } catch (emailErr) {
+      console.warn('[likes POST email]', emailErr);
     }
 
     return NextResponse.json({ success: true, message: 'Profil liké', liked: true }, { status: 201 });
