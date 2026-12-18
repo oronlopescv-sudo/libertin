@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createServiceRoleClient } from '@/lib/supabase';
-import { utilisateurPremium, utilisateurActuel } from '@/lib/auth-serveur';
+import { utilisateurActuel } from '@/lib/auth-serveur';
 
 /**
  * Liker un profil.
@@ -11,10 +11,12 @@ import { utilisateurPremium, utilisateurActuel } from '@/lib/auth-serveur';
  * `users` (camelCase) : elle renvoyait 401 pour tout utilisateur connecté.
  */
 
-// POST /api/likes — liker un profil (réservé aux membres Premium)
+// POST /api/likes — liker un profil (aberto a todo membro desde 18-12:
+// o like é o gancho do loop de match; admirers e a conversa continuam
+// Premium — decisão do dono).
 export async function POST(req: NextRequest) {
   try {
-    const auth = await utilisateurPremium('liker des profils');
+    const auth = await utilisateurActuel();
     if (!auth.ok) return auth.reponse;
 
     const { likedUserId } = await req.json();
