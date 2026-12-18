@@ -17,6 +17,7 @@ import {
   Loader,
 } from 'lucide-react';
 import { fetchResilient } from '@/lib/fetch-resilient';
+import { AvatarIniciais } from '@/components/avatar-iniciais';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -180,7 +181,7 @@ export function ProfileCard({
   const primaryPhoto =
     (profile.photos ?? []).find((p) => p.isCover)?.url ||
     profile.photos?.[0]?.url ||
-    'https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?w=800&auto=format&fit=crop&q=80';
+    null;
 
   const genderLabels = {
     couple: 'Couple Libertin',
@@ -199,13 +200,19 @@ export function ProfileCard({
       <div className="group relative rounded-2xl bg-[#1C102B] border border-[#2C1B3D] hover:border-[#D4145A]/50 transition-all duration-300 overflow-hidden shadow-lg hover:shadow-[#D4145A]/15 flex flex-col">
         {/* Photo Container */}
         <div className="relative aspect-[4/5] w-full overflow-hidden bg-[#2C1B3D]">
-          <img
-            src={primaryPhoto}
-            alt={profile.username}
-            className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${
-              !isPremium ? 'blur-md filter scale-105 opacity-80' : ''
-            }`}
-          />
+          {primaryPhoto ? (
+            <img
+              src={primaryPhoto}
+              alt={profile.username}
+              className={`w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${
+                !isPremium ? 'blur-md filter scale-105 opacity-80' : ''
+              }`}
+            />
+          ) : (
+            <div className="w-full h-full">
+              <AvatarIniciais nome={profile.username} className="w-full h-full rounded-none text-4xl" />
+            </div>
+          )}
 
           {/* Gradient Overlay */}
           <div className="absolute inset-0 bg-gradient-to-t from-[#1C102B] via-transparent to-black/30" />
@@ -379,11 +386,15 @@ export function ProfileCard({
             {/* Modal Header */}
             <div className="flex flex-col sm:flex-row items-center gap-4">
               <div className="relative w-24 h-24 rounded-2xl overflow-hidden border-2 border-[#D4145A]">
-                <img
-                  src={primaryPhoto}
-                  alt={profile.username}
-                  className={`w-full h-full object-cover ${!isPremium ? 'blur-md' : ''}`}
-                />
+                {primaryPhoto ? (
+                  <img
+                    src={primaryPhoto}
+                    alt={profile.username}
+                    className={`w-full h-full object-cover ${!isPremium ? 'blur-md' : ''}`}
+                  />
+                ) : (
+                  <AvatarIniciais nome={profile.username} className="w-full h-full text-3xl" />
+                )}
               </div>
 
               <div className="text-center sm:text-left space-y-1">

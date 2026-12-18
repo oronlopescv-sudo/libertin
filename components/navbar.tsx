@@ -18,6 +18,7 @@ import {
   Megaphone,
 } from 'lucide-react';
 import { NotificationBell } from '@/components/notification-bell';
+import { AvatarIniciais } from '@/components/avatar-iniciais';
 
 export function Navbar() {
   const pathname = usePathname();
@@ -95,11 +96,18 @@ export function Navbar() {
                   href="/profil"
                   className="flex items-center gap-2 p-1.5 pr-3 rounded-full bg-[#2C1B3D] border border-[#3D2654] hover:border-[#D4145A] transition-colors"
                 >
-                  <img
-                    src={user.photos?.[0]?.url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80'}
-                    alt={user.username}
-                    className="w-7 h-7 rounded-full object-cover border border-[#D4145A]"
-                  />
+                  {user.photos?.[0]?.url ? (
+                    <img
+                      src={user.photos[0].url}
+                      alt={user.username}
+                      className="w-7 h-7 rounded-full object-cover border border-[#D4145A]"
+                    />
+                  ) : (
+                    <AvatarIniciais
+                      nome={user.username}
+                      className="w-7 h-7 shrink-0 border border-[#D4145A]"
+                    />
+                  )}
                   <div className="text-xs text-left">
                     <div className="font-semibold text-white flex items-center gap-1 leading-tight">
                       {user.username}
@@ -162,11 +170,19 @@ export function Navbar() {
           {user && (
             <div className="p-3 rounded-xl bg-[#2C1B3D] flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <img
-                  src={user.photos?.[0]?.url || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80'}
-                  alt={user.username}
-                  className="w-10 h-10 rounded-full object-cover border border-[#D4145A]"
-                />
+                {user.photos?.[0]?.url ? (
+                  <img
+                    src={user.photos[0].url}
+                    alt={user.username}
+                    className="w-10 h-10 rounded-full object-cover border border-[#D4145A]"
+                  />
+                ) : (
+                  <AvatarIniciais
+                    nome={user.username}
+                    className="w-10 h-10 shrink-0 border border-[#D4145A]"
+                    fontSize="text-base"
+                  />
+                )}
                 <div>
                   <div className="font-bold text-white text-sm flex items-center gap-1">
                     {user.username}

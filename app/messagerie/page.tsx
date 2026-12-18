@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Navbar } from '@/components/navbar';
 import { Footer } from '@/components/footer';
 import { useAuth } from '@/context/auth-context';
+import { AvatarIniciais } from '@/components/avatar-iniciais';
 import { fetchResilient } from '@/lib/fetch-resilient';
 import {
   MessageSquare,
@@ -27,9 +28,6 @@ interface Conversation {
   lastMessageAt: string | null;
   lastMessageFromMe: boolean;
 }
-
-const FALLBACK_AVATAR =
-  'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80';
 
 function tempsRelatif(iso: string): string {
   const d = new Date(iso);
@@ -204,11 +202,19 @@ export default function MessageriePage() {
                   href={`/chat/${c.groupId}?orig=messagerie`}
                   className="flex items-center gap-3 p-3 rounded-2xl bg-[#1C102B] border border-[#2C1B3D] hover:border-[#D4145A]/50 transition-colors group"
                 >
-                  <img
-                    src={c.avatar || FALLBACK_AVATAR}
-                    alt={c.username}
-                    className="w-12 h-12 rounded-full object-cover border border-[#D4145A] shrink-0"
-                  />
+                  {c.avatar ? (
+                    <img
+                      src={c.avatar}
+                      alt={c.username}
+                      className="w-12 h-12 rounded-full object-cover border border-[#D4145A] shrink-0"
+                    />
+                  ) : (
+                    <AvatarIniciais
+                      nome={c.username}
+                      className="w-12 h-12 border border-[#D4145A] shrink-0"
+                      fontSize="text-lg"
+                    />
+                  )}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="font-bold text-white text-sm truncate">

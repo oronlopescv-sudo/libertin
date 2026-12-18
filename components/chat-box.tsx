@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Message } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import { fetchResilient } from '@/lib/fetch-resilient';
+import { AvatarIniciais } from '@/components/avatar-iniciais';
 import { useAuth } from '@/context/auth-context';
 import {
   Send,
@@ -407,14 +408,18 @@ export function ChatBox({ groupId, groupName, memberCount }: ChatBoxProps) {
                 className={`flex gap-3 max-w-[85%] ${isMe ? 'ml-auto flex-row-reverse' : 'mr-auto'}`}
               >
                 {/* Avatar */}
-                <img
-                  src={
-                    msg.userAvatar ||
-                    'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80'
-                  }
-                  alt={msg.userName}
-                  className="w-8 h-8 rounded-full object-cover border border-[#D4145A] shrink-0"
-                />
+                {msg.userAvatar ? (
+                  <img
+                    src={msg.userAvatar}
+                    alt={msg.userName}
+                    className="w-8 h-8 rounded-full object-cover border border-[#D4145A] shrink-0"
+                  />
+                ) : (
+                  <AvatarIniciais
+                    nome={msg.userName}
+                    className="w-8 h-8 shrink-0 border border-[#D4145A]"
+                  />
+                )}
 
                 {/* Bubble */}
                 <div className="space-y-1">
