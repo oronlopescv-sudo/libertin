@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { utilisateurPremium } from '@/lib/auth-serveur';
+import { utilisateurActuel } from '@/lib/auth-serveur';
 import { comRetomada, clienteDeEscrita, mensagensDeErroUpload } from '@/lib/upload-fallback';
 import { validateFileUpload } from '@/lib/validation';
 
 /**
  * POST /api/photos/upload
  * Envoie une photo de profil/album vers Supabase Storage et l'enregistre dans
- * la table `photos`. Réservé aux membres Premium (vérifié côté serveur via la
- * session Supabase Auth, jamais via le corps de la requête).
+ * la table `photos`. Ouvert à tout membre connecté — décision du dono
+ * (18-12) : la photo de profil est gratuite, le paywall reste sur le
+ * contact/les messages. Vérifié côté serveur via la session Supabase Auth,
+ * jamais via le corps de la requête.
  *
  * L'identité est vérifiée avec le client de session (clé anon + cookie).
  * L'écriture dans Storage et la table `photos` passe par la clé de service
@@ -19,7 +21,7 @@ import { validateFileUpload } from '@/lib/validation';
  */
 export async function POST(req: NextRequest) {
   try {
-    const auth = await utilisateurPremium('envoyer des photos');
+    const auth = await utilisateurActuel();
     if (!auth.ok) return auth.reponse;
 
     const formData = await req.formData();
@@ -69,18 +71,31 @@ export async function POST(req: NextRequest) {
     const { data: urlData } = cliente.storage.from(bucket).getPublicUrl(uploadData.path);
     const url = urlData.publicUrl;
 
-    // Première photo = photo de couverture.
-    const { data: existentes } = await comRetomada<{ id: string }[]>((c) =>
-      c.from('photos').select('id').eq('user_id', auth.user.id)
-    );
-    const isFirst = !existentes || existentes.length === 0;
+    // La photo de couverture décide de l'avatar affiché partout (chat,
+    // liste de conversations). Si le membre n'a que des placeholders
+    // d'avatar généré (api.dicebear.com, semés par les scripts de
+    // démonstration), ils sont supprimés : la première photo RÉELLE prend
+    // leur place de couverture — sans ça le faux avatar restait à vie.
+    const { data: existentes } = await comRetomada<
+      { id: string; url: string; is_cover: boolean }[]
+    >((c) => c.from('photos').select('id, url, is_cover').eq('user_id', auth.user.id));
+    const isPlaceholder = (url: string) => url.startsWith('https://api.dicebear.com/');
+    const placeholders = (existentes ?? []).filter((p) => isPlaceholder(p.url));
+    const temFotoReal = (existentes ?? []).some((p) => !isPlaceholder(p.url));
+    if (placeholders.length > 0 && !temFotoReal) {
+      await comRetomada((c) =>
+        c.from('photos').delete().in('id', placeholders.map((p) => p.id))
+      );
+    }
+    const isFirst = !temFotoReal;
+    const ordem = (existentes ?? []).filter((p) => !isPlaceholder(p.url)).length;
 
     const { error: insertError } = await comRetomada((c) =>
       c.from('photos').insert({
         user_id: auth.user.id,
         url,
         is_cover: isFirst,
-        display_order: existentes?.length ?? 0,
+        display_order: ordem,
       })
     );
 

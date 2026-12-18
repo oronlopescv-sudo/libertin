@@ -24,7 +24,7 @@ Bloqué:
 ❌ ENVIAR MENSAGENS (/chat/[groupId])
 ❌ CRIAR GRUPOS (/api/groups POST)
 ❌ PARTICIPAR EM GRUPOS (/api/groups/join)
-❌ UPLOAD DE FOTOS (/api/photos/upload)
+✅ UPLOAD DE FOTOS (/api/photos/upload) — grátis desde 18-12 (decisão do dono: a foto de perfil é de membros; o paywall fica no contacto/mensagens)
 ❌ CRIAR/PARTICIPAR EVENTOS (/eventos)
 ```
 
@@ -83,7 +83,7 @@ const isPremium =
 |-----|------|--------|--------|
 | Criar Groupe | `/api/groups` | POST | ✅ |
 | Juntar Groupe | `/api/groups` | PATCH | ✅ |
-| Upload Foto | `/api/photos/upload` | POST | ✅ |
+| Upload Foto | `/api/photos/upload` | POST | ❌ (grátis desde 18-12) |
 
 ### ✅ Componentes
 
@@ -253,7 +253,7 @@ Possível adicionar depois:
 [✅] /eventos bloqueado para FREE
 [✅] POST /api/groups bloqueado para FREE
 [✅] PATCH /api/groups/join bloqueado para FREE
-[✅] POST /api/photos/upload bloqueado para FREE
+[✅] POST /api/photos/upload GRATIS para FREE desde 18-12 (foto de perfil aberta)
 [✅] Botão "Criar Groupe" desabilitado para FREE
 [✅] Modal lock screens iguais em todas páginas
 [✅] Link "Fazer Upgrade" → /abonnements
