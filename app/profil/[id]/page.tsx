@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Navbar } from '@/components/navbar';
 import { useAuth } from '@/context/auth-context';
 import { fetchResilient } from '@/lib/fetch-resilient';
+import { AvatarIniciais } from '@/components/avatar-iniciais';
 import { Heart, MessageSquare, ShieldCheck, MapPin, ArrowLeft, Flag, X, Crown, Lock } from 'lucide-react';
 
 interface Photo {
@@ -217,7 +218,10 @@ export default function ProfileDetailPage() {
             {photoCourante ? (
               <img src={photoCourante} alt={profil.username} className="w-full h-full object-cover" />
             ) : (
-              <span className="text-zinc-500">Aucune photo</span>
+              <div className="flex flex-col items-center gap-3">
+                <AvatarIniciais nome={profil.username} className="w-20 h-20 border-2 border-white/20" fontSize="text-3xl" />
+                <span className="text-zinc-500 text-sm">Aucune photo</span>
+              </div>
             )}
           </div>
 

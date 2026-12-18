@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { Lock, Heart, MessageSquare, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/context/auth-context';
 import { useRouter } from 'next/navigation';
+import { AvatarIniciais } from '@/components/avatar-iniciais';
 import { CITIES, COUNTRIES } from '@/lib/geo';
 
 interface Profile {
@@ -320,8 +321,13 @@ export default function Decouvrir() {
                         loading="lazy"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <span className="text-zinc-500 text-sm">Aucune photo</span>
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2">
+                        <AvatarIniciais
+                          nome={profile.username}
+                          className="w-16 h-16 border-2 border-white/20"
+                          fontSize="text-2xl"
+                        />
+                        <span className="text-zinc-500 text-xs">Aucune photo</span>
                       </div>
                     )}
                   </div>
