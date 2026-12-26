@@ -4,7 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { fetchResilient } from '@/lib/fetch-resilient';
 import { Navbar } from '@/components/navbar';
 import { VerificationQueuePanel } from '@/components/admin-verification-queue';
-import { Users, Zap, Heart, TrendingUp, Ban, Lock, Crown, ShieldCheck, X, KeyRound } from 'lucide-react';
+import { AdminEventosFila } from '@/components/admin-events-queue';
+import { Users, Zap, Heart, TrendingUp, Ban, Lock, Crown, ShieldCheck, X, KeyRound, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/context/auth-context';
 
@@ -412,6 +413,19 @@ export default function AdminDashboard() {
               Suivant
             </button>
           </div>
+        </div>
+
+        {/* Modération prévia des annonces — file d'attente (017).
+            Un annonce ne prend l'air qu'après publication ici. */}
+        <div className="bg-[#1C102B] rounded-lg border border-[#2C1B3D] p-6 mb-8">
+          <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-[#D4145A]" />
+            Modération des annonces d&apos;événements
+          </h2>
+          <p className="text-zinc-400 text-sm mb-6">
+            Publiez ou refusez les annonces créées par les membres. Aucune annonce n&apos;est visible sur le site avant validation.
+          </p>
+          <AdminEventosFila />
         </div>
 
         {/* Vérification des photos — file d'attente des selfies de vérification.

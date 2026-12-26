@@ -9,7 +9,7 @@ import { fetchResilient } from '@/lib/fetch-resilient';
 import type { Event } from '@/lib/types';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Lock, Plus, X, Calendar, Filter } from 'lucide-react';
+import { Lock, Plus, X, Calendar, Filter, MapPin } from 'lucide-react';
 
 export default function ÉvénementsPage() {
   const { user, isPremium, isLoading } = useAuth();
@@ -19,6 +19,9 @@ export default function ÉvénementsPage() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [filterType, setFilterType] = useState<string>('all');
   const [filterCity, setFilterCity] = useState<string>('');
+  // «Près de moi» (017): ordena pela distância ao membro (coordenadas do
+  // criador copiadas na criação do anúncio; distância calculada na API).
+  const [filtraPerto, setFiltraPerto] = useState<boolean>(false);
   const [joinedIds, setJoinedIds] = useState<Set<string>>(new Set());
   const [busyId, setBusyId] = useState<string | null>(null);
   const [erreurJoin, setErreurJoin] = useState('');
@@ -31,7 +34,7 @@ export default function ÉvénementsPage() {
     if (!param) return;
     setAvisoPagamento(
       param === 'succes'
-        ? '✅ Paiement confirmé — votre annonce est en ligne !'
+        ? '✅ Paiement confirmé — votre annonce est en attente de validation par la modération (elle sera publiée dès approbation).'
         : 'Paiement annulé — rien n\'a été prélevé.'
     );
     window.history.replaceState({}, '', '/evenements');
@@ -44,6 +47,7 @@ export default function ÉvénementsPage() {
       const qs = new URLSearchParams();
       if (filterType !== 'all') qs.set('type', filterType);
       if (filterCity) qs.set('city', filterCity);
+      if (filtraPerto) qs.set('pres', '1');
       const res = await fetchResilient(`/api/events${qs.size ? `?${qs.toString()}` : ''}`);
       const data = await res.json().catch(() => ({}) as { events?: Event[] });
       if (res.ok) setEvents(data.events ?? []);
@@ -52,7 +56,7 @@ export default function ÉvénementsPage() {
     } finally {
       setLoadingEvents(false);
     }
-  }, [filterType, filterCity]);
+  }, [filterType, filterCity, filtraPerto]);
 
   // Charge les événements où le membre s'est déjà manifesté, pour afficher
   // l'état « Intéressé ✓ » et permettre de se retirer d'un clic.
@@ -263,6 +267,19 @@ export default function ÉvénementsPage() {
             onChange={(e) => setFilterCity(e.target.value)}
             className="flex-1 min-w-[150px] bg-[#2C1B3D] border border-[#3D2654] rounded-lg px-3 py-2 text-white text-sm placeholder-zinc-500 focus:outline-none focus:border-[#D4145A]"
           />
+          <button
+            type="button"
+            onClick={() => setFiltraPerto((v) => !v)}
+            aria-pressed={filtraPerto}
+            className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold border transition ${
+              filtraPerto
+                ? 'bg-emerald-800/40 border-emerald-600/50 text-emerald-200'
+                : 'bg-[#2C1B3D] border-[#3D2654] text-zinc-300 hover:border-[#D4145A]/50'
+            }`}
+          >
+            <MapPin className="w-4 h-4" />
+            Près de moi
+          </button>
         </div>
 
         {/* Retour de paiement Stripe */}

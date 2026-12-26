@@ -48,6 +48,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/regles" className="hover:text-white transition-colors">
+                  Règles de la communauté
+                </Link>
+              </li>
+              <li>
                 <Link href="/abonnements" className="hover:text-white transition-colors">
                   Formules & Tarifs
                 </Link>

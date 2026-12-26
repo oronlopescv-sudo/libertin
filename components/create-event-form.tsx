@@ -15,6 +15,13 @@ export function CreateEventForm({ onSuccess }: CreateEventFormProps) {
   const [error, setError] = useState<string | null>(null);
   const [planType, setPlanType] = useState<EventPlanType>('basic');
 
+  // Temporada (lote A): o mesmo anúncio em várias datas, num só envio —
+  // máximo 24, à maneira das agendas comunitárias. As datas geram-se do
+  // início escolhido com a cadência (7/15/30 dias).
+  const [emTemporada, setEmTemporada] = useState(false);
+  const [cadencia, setCadencia] = useState<7 | 15 | 30>(7);
+  const [numDatas, setNumDatas] = useState(4);
+
   const [formData, setFormData] = useState({
     type: 'festa' as EventType,
     title: '',
@@ -49,10 +56,29 @@ export function CreateEventForm({ onSuccess }: CreateEventFormProps) {
     }
   };
 
+  const datasDaTemporada = (): string[] => {
+    if (!emTemporada || !formData.date_time) return [];
+    const inicio = new Date(formData.date_time);
+    if (Number.isNaN(inicio.getTime())) return [];
+    const lista: string[] = [];
+    for (let i = 1; i < numDatas; i++) {
+      const d = new Date(inicio.getTime());
+      d.setDate(d.getDate() + cadencia * i);
+      lista.push(d.toISOString());
+    }
+    return lista;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError(null);
+
+    if (emTemporada && !formData.date_time) {
+      setError('Choisissez la première date pour publier une saison.');
+      setIsLoading(false);
+      return;
+    }
 
     try {
       // Passa pela rota do servidor: o creator_id passa a vir da sessão
@@ -60,7 +86,7 @@ export function CreateEventForm({ onSuccess }: CreateEventFormProps) {
       const res = await fetchResilient('/api/events', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, plan_type: planType }),
+        body: JSON.stringify({ ...formData, plan_type: planType, dates: datasDaTemporada() }),
       });
       const result = await res.json().catch(() => ({}) as { success?: boolean; eventId?: string; error?: string });
 
@@ -211,6 +237,55 @@ export function CreateEventForm({ onSuccess }: CreateEventFormProps) {
             Flexible
           </label>
         </div>
+      </div>
+
+      {/* Temporada — o mesmo anúncio em várias datas */}
+      <div className="p-4 rounded-lg bg-[#160B21] border border-[#3D2654]">
+        <label className="flex items-center gap-2 text-sm font-bold text-white cursor-pointer">
+          <input
+            type="checkbox"
+            checked={emTemporada}
+            onChange={(e) => setEmTemporada(e.target.checked)}
+            className="w-4 h-4"
+          />
+          Publier une saison (plusieurs dates, un seul envoi)
+        </label>
+        {emTemporada && (
+          <div className="mt-3 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Cadence</label>
+                <select
+                  value={cadencia}
+                  onChange={(e) => setCadencia(Number(e.target.value) as 7 | 15 | 30)}
+                  className="w-full bg-[#1C102B] border border-[#3D2654] rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-[#D4145A]"
+                >
+                  <option value={7}>Toutes les semaines</option>
+                  <option value={15}>Toutes les 2 semaines</option>
+                  <option value={30}>Tous les mois</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Nombre de dates</label>
+                <input
+                  type="number"
+                  min={2}
+                  max={24}
+                  value={numDatas}
+                  onChange={(e) =>
+                    setNumDatas(Math.max(2, Math.min(24, parseInt(e.target.value) || 2)))
+                  }
+                  className="w-full bg-[#1C102B] border border-[#3D2654] rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-[#D4145A]"
+                />
+              </div>
+            </div>
+            <p className="text-xs text-zinc-500">
+              {formData.date_time
+                ? `${numDatas} dates, toutes les ${cadencia} jours, à partir de la première date.`
+                : 'Choisissez d\'abord la première date ci-dessus.'}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Participants */}

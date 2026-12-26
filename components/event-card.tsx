@@ -64,7 +64,18 @@ export function EventCard({ event, onJoin, onLeave, isJoined, busy }: EventCardP
           {event.date_time && (
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-[#D4145A]" />
-              <span>{new Date(event.date_time).toLocaleDateString('fr-FR')}</span>
+              <span>
+                {new Date(event.date_time).toLocaleDateString('fr-FR')}
+                {(event.event_dates?.length ?? 0) > 0 &&
+                  ` · ${new Date(event.event_dates![0].date_time).toLocaleDateString('fr-FR')}… +${event.event_dates!.length} dates`}
+              </span>
+            </div>
+          )}
+
+          {event.distance_km != null && (
+            <div className="flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-emerald-400" />
+              <span className="text-emerald-300">À {event.distance_km} km de vous</span>
             </div>
           )}
 

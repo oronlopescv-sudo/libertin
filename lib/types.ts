@@ -118,6 +118,15 @@ export interface Event {
   amount_paid: number;
   payment_status: string;
   is_active: boolean;
+  /** Moderação prévia: 'pending' | 'published' | 'rejected' (017). */
+  status?: string;
+  /** Coordenadas do criador para «près de moi», copiadas na criação. */
+  lat?: number | null;
+  lng?: number | null;
+  /** Datas extra da temporada (event_dates). Só no fetch da agenda. */
+  event_dates?: { date_time: string }[];
+  /** Distância em km ao membro (?pres=1), calculada pelo servidor. */
+  distance_km?: number | null;
   created_at: string;
   expires_at?: string;
 }
