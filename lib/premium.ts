@@ -6,12 +6,9 @@
  * se fait à UN seul endroit, pas dans quinze fichiers.
  */
 
-/** Emails avec accès Premium à vie, quel que soit l'abonnement en base. */
-const LIFETIME_PREMIUM_EMAILS = new Set([
-  'orsonricardo@hotmail.fr',
-])
-
-/** Emails avec les droits d'administration, quel que soit l'abonnement. */
+/** Emails com os direitos de administração, seja qual for a assinatura.
+ *  ADMIN ≠ Premium: o admin gere o painel, não ganha o conteúdo pago —
+ *  regra do dono (26-12): Premium só quando pagam um dos pacotes. */
 const ADMIN_EMAILS = new Set([
   'orsonricardo@hotmail.fr',
 ])
@@ -53,19 +50,13 @@ export function isAdmin(user: UserLike): boolean {
 /**
  * Renvoie true si l'utilisateur a accès Premium en ce moment.
  *
- * Les règles, dans l'ordre :
- *   1. Email dans la liste Premium à vie → toujours true.
- *   2. Administrateur → toujours true.
- *   3. Abonnement Premium non expiré → true.
- *   4. Sinon → false.
+ * Regra do dono (26-12): Premium só quando pagou um dos pacotes —
+ * nenhuma lista de emails nem o cargo de admin abrem o conteúdo pago.
+ *   1. Abonnement Premium non expiré → true.
+ *   2. Sinon → false.
  */
 export function isPremium(user: UserLike): boolean {
   if (!user) return false
-
-  const email = user.email?.toLowerCase().trim()
-  if (email && LIFETIME_PREMIUM_EMAILS.has(email)) return true
-
-  if (isAdmin(user)) return true
 
   if (!user.subscriptionTier) return false
   if (!PREMIUM_TIERS.includes(user.subscriptionTier)) return false
@@ -90,19 +81,11 @@ const TIER_RANK: Record<string, number> = {
 export type NivelMinimo = keyof typeof TIER_RANK
 
 /**
- * True se o membro tem, no mínimo, o passe indicado — ou é administrador, ou
- * é Premium à vida (benefício integral para ambos).
- *
- * Os planos anunciam «Création illimitée de groupes» só a partir do Pass
- * Privilège: um Épicurien NÃO deve conseguir criar grupos (a rota e a UI
- * passam ambas por aqui).
+ * True se o membro tem, no mínimo, o passe indicado (pagos apenas —
+ * regra do dono 26-12).
  */
 export function temNivelNoMinimo(user: UserLike, minimo: NivelMinimo): boolean {
   if (!user) return false
-
-  const email = user.email?.toLowerCase().trim()
-  if (email && LIFETIME_PREMIUM_EMAILS.has(email)) return true
-  if (isAdmin(user)) return true
   if (!isPremium(user)) return false
 
   const rank = TIER_RANK[user.subscriptionTier ?? ''] ?? 0
