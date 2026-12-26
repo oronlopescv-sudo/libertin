@@ -34,9 +34,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: 'Groupe introuvable' }, { status: 404 });
     }
 
-    if (groupe.category !== 'private_dm' && !isPremium(auth.user)) {
+    if (!isPremium(auth.user)) {
       return NextResponse.json(
-        { premiumRequired: true, error: 'Les groupes sont réservés aux membres Premium' },
+        { premiumRequired: true, error: 'Les groupes et les conversations sont réservés aux membres Premium' },
         { status: 403 }
       );
     }

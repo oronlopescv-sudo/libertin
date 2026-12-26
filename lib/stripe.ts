@@ -41,7 +41,6 @@ export const SUBSCRIPTION_PLANS: AbonnementPlan[] = [
     features: [
       'Création de profil libertin anonyme',
       'Likes gratuits sur les profils (photos floutées)',
-      'Envoi de photos de vérification',
       'Support par email en Français',
     ],
   },

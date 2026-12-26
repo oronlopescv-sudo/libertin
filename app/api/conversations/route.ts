@@ -90,6 +90,10 @@ export async function GET() {
     }
 
     // 5. Assemble la liste.
+    // Regra do dono (26-12): quem não é Premium só pode dar like — a
+    // última mensagem NÃO se entrega (o texto daria para adivinhar do
+    // telemóvel); fica «…» até assinarem.
+    const premium = isPremium(auth.user);
     const conversations = (autresMembres ?? []).map((m: any) => {
       const profil = profilsMap.get(m.user_id);
       const dernier = dernierParGroupe.get(m.group_id);
@@ -100,7 +104,7 @@ export async function GET() {
         avatar: photoMap.get(m.user_id) ?? null,
         isVerified: !!profil?.is_verified,
         isActive: profil?.is_active !== false,
-        lastMessage: dernier?.content ?? null,
+        lastMessage: dernier?.content != null && premium ? dernier.content : null,
         lastMessageAt: dernier?.created_at ?? null,
         lastMessageFromMe: dernier?.user_id === monId,
       };

@@ -4,13 +4,13 @@ import {
   saveVerificationPhoto,
 } from '@/lib/photo-verification';
 import { validateFileUpload } from '@/lib/validation';
-import { utilisateurActuel } from '@/lib/auth-serveur';
+import { utilisateurPremium } from '@/lib/auth-serveur';
 
 /**
  * POST /api/verification/upload
  *
  * Upload d'un selfie de vérification. L'utilisateur est déduit de la session
- * (utilisateurActuel) — JAMAIS du champ formData envoyé par le client.
+ * (autenticado na sessão; agora Premium) — JAMAIS du champ formData envoyé par le client.
  * L'ancienne version lisait `formData.get('userId')` sans aucune vérification
  * d'authentification : n'importe quel appelant anonyme pouvait attribuer une
  * photo de vérification à n'importe quel utilisateur. Désormais le userId vient
@@ -18,9 +18,9 @@ import { utilisateurActuel } from '@/lib/auth-serveur';
  */
 export async function POST(request: NextRequest) {
   try {
-    // Auth : l'utilisateur connecté est le propriétaire de la photo. On ignore
-    // tout éventuel `userId` envoyé dans le corps (non fiable côté client).
-    const auth = await utilisateurActuel();
+    // Auth + regra do dono (26-12): o selfie de verificação passou a ser
+    // Premium — quem não paga só dá like (verificação = benefício pago).
+    const auth = await utilisateurPremium('envoyer un selfie de vérification');
     if (!auth.ok) return auth.reponse;
     const userId = auth.user.id;
 

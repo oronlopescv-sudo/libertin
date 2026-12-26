@@ -526,8 +526,9 @@ export async function sendEmailMensagem(
   if (ativoAgora(dados.ultimaAtividadeAtrasMs ?? null)) return false;
   if (!janelaLivre(`msg:${para}`, 45 * 60 * 1000)) return false;
 
-  const bruto = (dados.previsu ?? '').trim();
-  const corte = bruto.length > 140 ? `${bruto.slice(0, 140)}…` : bruto;
+  // Paywall (regra dono 26-12: só like é grátis): o TEXTO da mensagem não
+  // vai no email — quem não paga não pode ler nem a mensagem recebida, e o
+  // email seria a porta ao lado. Notificação apenas, sem previsu.
 
   const html = `
     <!DOCTYPE html>
@@ -547,7 +548,7 @@ export async function sendEmailMensagem(
         <div class="container">
           <div class="header"><h1>💬 Nova mensagem de ${dados.remetente}</h1></div>
           <div class="content">
-            <p class="msg">${corte ? `«${corte}»` : 'Enviou-te uma mensagem na conversa.'}</p>
+            <p class="msg">Enviou-te uma mensagem na conversa — lê-la dentro do site.</p>
             <p>Estavas offline — a conversa espera-te:</p>
             <a href="${dados.url}" class="button">Abrir a conversa</a>
           </div>

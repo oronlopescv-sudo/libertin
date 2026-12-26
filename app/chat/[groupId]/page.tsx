@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { fetchResilient } from '@/lib/fetch-resilient';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { Navbar } from '@/components/navbar';
 import { ChatBox } from '@/components/chat-box';
 import { useAuth } from '@/context/auth-context';
@@ -12,6 +12,7 @@ import { Lock, AlertCircle } from 'lucide-react';
 export default function ChatPage() {
   const params = useParams();
   const groupId = params.groupId as string;
+  const router = useRouter();
   const { user, isLoading } = useAuth();
 
   const [groupe, setGroupe] = useState<{ name: string; memberCount?: number } | null>(null);
@@ -38,6 +39,19 @@ export default function ChatPage() {
         if (res.ok) {
           const d = await res.json();
           setGroupe({ name: d.name ?? `Groupe ${groupId}`, memberCount: d.memberCount });
+        } else if (res.status === 403) {
+          // Regra 26-12: sem Premium, nem a conversa privada se abre —
+          // paywall com um clique em vez de sala morta.
+          try {
+            const d = await res.json();
+            if (d?.premiumRequired) {
+              router.push('/abonnements');
+              return;
+            }
+          } catch {
+            /* segue para o erro normal */
+          }
+          setErreur("Cette conversation est réservée aux membres Premium.");
         } else {
           // Le groupe reste utilisable même si la fiche n'est pas disponible
           setGroupe({ name: `Groupe ${groupId}` });

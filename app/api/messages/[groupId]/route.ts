@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createServiceRoleClient } from '@/lib/supabase';
-import { utilisateurActuel, utilisateurPremium } from '@/lib/auth-serveur';
+import { utilisateurPremium } from '@/lib/auth-serveur';
 import { sendEmailMensagem } from '@/lib/email';
 import { isPremium } from '@/lib/premium';
 import {
@@ -78,12 +78,13 @@ function mapMessage(row: any) {
   };
 }
 
-// GET — lire les messages du groupe
+// GET — lire les messages (Premium, regra dono 26-12: FREE só dá like —
+// nem a privada que lhe mandaram se lê sem passe)
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ groupId: string }> }) {
   try {
     const { groupId } = await params;
 
-    const auth = await utilisateurActuel();
+    const auth = await utilisateurPremium('lire les messages');
     if (!auth.ok) return auth.reponse;
 
     const supabase = await createServerSupabaseClient();
@@ -91,21 +92,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ gro
     if (!(await estMembre(supabase, auth.user.id, groupId))) {
       return NextResponse.json(
         { error: 'Vous ne faites pas partie de ce groupe' },
-        { status: 403 }
-      );
-    }
-
-    // Regra do dono (26-12): quem não é Premium só pode dar like — grupos
-    // (soirées/clubs) ficam Premium até para LER; conversas privadas
-    // continuam legíveis para o membro (só nunca se escreve).
-    const { data: grupoMeta } = await supabase
-      .from('groups')
-      .select('category')
-      .eq('id', groupId)
-      .maybeSingle();
-    if (grupoMeta && grupoMeta.category !== 'private_dm' && !isPremium(auth.user)) {
-      return NextResponse.json(
-        { premiumRequired: true, error: 'Les groupes sont réservés aux membres Premium' },
         { status: 403 }
       );
     }
