@@ -95,6 +95,21 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ gro
       );
     }
 
+    // Regra do dono (26-12): quem não é Premium só pode dar like — grupos
+    // (soirées/clubs) ficam Premium até para LER; conversas privadas
+    // continuam legíveis para o membro (só nunca se escreve).
+    const { data: grupoMeta } = await supabase
+      .from('groups')
+      .select('category')
+      .eq('id', groupId)
+      .maybeSingle();
+    if (grupoMeta && grupoMeta.category !== 'private_dm' && !isPremium(auth.user)) {
+      return NextResponse.json(
+        { premiumRequired: true, error: 'Les groupes sont réservés aux membres Premium' },
+        { status: 403 }
+      );
+    }
+
     const { data: messages, error } = await supabase
       .from('messages')
       .select('id, user_id, group_id, user_name, user_avatar, content, media_url, created_at')

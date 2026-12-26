@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { utilisateurActuel } from '@/lib/auth-serveur';
+import { isPremium } from '@/lib/premium';
 
 /**
  * GET /api/groups/[id] — détails d'un groupe (nom, nombre de membres).
@@ -8,6 +9,11 @@ import { utilisateurActuel } from '@/lib/auth-serveur';
  * Utilisé par la page de chat pour afficher le titre de la conversation.
  * Pour une conversation privée (category='private_dm'), affiche le nom de
  * l'autre membre plutôt que le nom générique du groupe.
+ *
+ * Regra do dono (26-12): quem não é Premium só pode dar like — os grupos
+ * (soirées/clubs) passam a exigir Premium até para OLHAR. Uma conversa
+ * privada continua aberta ao membro (senão ele não leria sequer a
+ * mensagem que lhe enviaram).
  */
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -26,6 +32,13 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
     if (error || !groupe) {
       return NextResponse.json({ error: 'Groupe introuvable' }, { status: 404 });
+    }
+
+    if (groupe.category !== 'private_dm' && !isPremium(auth.user)) {
+      return NextResponse.json(
+        { premiumRequired: true, error: 'Les groupes sont réservés aux membres Premium' },
+        { status: 403 }
+      );
     }
 
     let nom = groupe.name;
