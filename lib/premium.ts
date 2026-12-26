@@ -7,8 +7,8 @@
  */
 
 /** Emails com os direitos de administração, seja qual for a assinatura.
- *  ADMIN ≠ Premium: o admin gere o painel, não ganha o conteúdo pago —
- *  regra do dono (26-12): Premium só quando pagam um dos pacotes. */
+ *  O ADMIN é a ÚNICA conta com Premium à vida (regra do dono 26-12:
+ *  «só o admin tem a vida») — todos os outros pagam um pacote. */
 const ADMIN_EMAILS = new Set([
   'orsonricardo@hotmail.fr',
 ])
@@ -50,13 +50,16 @@ export function isAdmin(user: UserLike): boolean {
 /**
  * Renvoie true si l'utilisateur a accès Premium en ce moment.
  *
- * Regra do dono (26-12): Premium só quando pagou um dos pacotes —
- * nenhuma lista de emails nem o cargo de admin abrem o conteúdo pago.
- *   1. Abonnement Premium non expiré → true.
- *   2. Sinon → false.
+ * Regra do dono (26-12): Premium = pacote pago — a ÚNICA excepção é o
+ * ADMIN, que tem à vida.
+ *   1. Administrador → true (à vida).
+ *   2. Pacote pago e não expirado → true.
+ *   3. Sinon → false.
  */
 export function isPremium(user: UserLike): boolean {
   if (!user) return false
+
+  if (isAdmin(user)) return true
 
   if (!user.subscriptionTier) return false
   if (!PREMIUM_TIERS.includes(user.subscriptionTier)) return false
@@ -70,6 +73,7 @@ export function isPremium(user: UserLike): boolean {
   return true
 }
 
+
 /** Hierarquia dos passes: rank maior = mais direitos. */
 const TIER_RANK: Record<string, number> = {
   FREE: 0,
@@ -81,11 +85,12 @@ const TIER_RANK: Record<string, number> = {
 export type NivelMinimo = keyof typeof TIER_RANK
 
 /**
- * True se o membro tem, no mínimo, o passe indicado (pagos apenas —
- * regra do dono 26-12).
+ * True se o membro tem, no mínimo, o passe indicado — o ADMIN vale à vida
+ * em todos os níveis (regra do dono 26-12: só o admin tem à vida).
  */
 export function temNivelNoMinimo(user: UserLike, minimo: NivelMinimo): boolean {
   if (!user) return false
+  if (isAdmin(user)) return true
   if (!isPremium(user)) return false
 
   const rank = TIER_RANK[user.subscriptionTier ?? ''] ?? 0
