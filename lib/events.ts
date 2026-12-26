@@ -103,11 +103,26 @@ export async function createEvent(
     if (typeof eventData.lat === 'number') registo.lat = eventData.lat;
     if (typeof eventData.lng === 'number') registo.lng = eventData.lng;
 
-    const { data, error } = await cliente
+    let { data, error } = await cliente
       .from('events')
       .insert(registo)
       .select('id')
       .single();
+
+    // Migração 017 ainda não aplicada: repete sem as colunas novas para o
+    // anúncio não se perder (sem status/lat/lng — moderação só fica activa
+    // com o esquema novo).
+    if (error && /status|lat|lng|column/i.test(String((error as any).message ?? ''))) {
+      delete registo.status;
+      delete registo.lat;
+      delete registo.lng;
+      delete registo.event_dates;
+      ({ data, error } = await cliente
+        .from('events')
+        .insert(registo)
+        .select('id')
+        .single());
+    }
 
     if (error) throw error;
 
@@ -143,6 +158,11 @@ function erroDatesNonNull(erro: any): boolean {
  * Anúncios EM LINHA (publicados pela moderação, pagos e não expirados)
  * com os filtros (type, city, limit). Cada anúncio vem com as datas da
  * temporada (event_dates), ordenadas.
+ *
+ * A migração 017 pode ainda não estar aplicada (o Deploy é click do dono,
+ * a BD corre por ordem dele): se a coluna status ou a tabela event_dates
+ * não existirem, repete com o esquema antigo (sem status) em vez de
+ * arrancar a agenda do site.
  */
 export async function getEvents(
   cliente: SupabaseCliente,
@@ -157,27 +177,53 @@ export async function getEvents(
       .gt('expires_at', new Date().toISOString())
       .order('created_at', { ascending: false });
 
-    if (filters?.type) {
-      query = query.eq('type', filters.type);
+    const falhou = await tentar(query, filters);
+    if (falhou.ok) return falhou.dados;
+
+    // Só repete no erro de esquema da 017; qualquer outra falha fica morta
+    // (como antes) — não escondemos erros reais atrás do fallback.
+    const msg = String(falhou.erro ?? '');
+    if (!/status|event_dates|column|relation|schema/i.test(msg)) {
+      console.error('Failed to get events:', falhou.erro);
+      return [];
     }
 
-    if (filters?.city) {
-      query = query.ilike('city', `%${filters.city}%`);
-    }
+    // Esquema antigo: sem status e sem event_dates.
+    let antiga = cliente
+      .from('events')
+      .select('*')
+      .eq('is_active', true)
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false });
 
-    const { data, error } = await query.range(
-      0,
-      (filters?.limit || 50) - 1
-    );
+    const repetida = await tentar(antiga, filters);
+    if (repetida.ok) return repetida.dados;
 
-    if (error) throw error;
-
-    return data || [];
+    console.error('Failed to get events (fallback):', repetida.erro);
+    return [];
   } catch (error) {
     console.error('Failed to get events:', error);
     return [];
   }
 }
+
+/** Monta e corre a consulta com os filtros optionais (type, city, limit). */
+async function tentar(
+  queryBase: any,
+  filters?: { type?: string; city?: string; limit?: number }
+): Promise<{ ok: boolean; dados: any[]; erro?: any }> {
+  try {
+    let query = queryBase;
+    if (filters?.type) query = query.eq('type', filters.type);
+    if (filters?.city) query = query.ilike('city', `%${filters.city}%`);
+    const { data, error } = await query.range(0, (filters?.limit || 50) - 1);
+    if (error) return { ok: false, dados: [], erro: error };
+    return { ok: true, dados: data || [], erro: undefined };
+  } catch (erro) {
+    return { ok: false, dados: [], erro };
+  }
+}
+
 /**
  * ── Moderação prévia (migração 017) ────────────────────────────────────────
  * O admin vê a fila e publica/recusa. As funções levam o cliente por fora:
