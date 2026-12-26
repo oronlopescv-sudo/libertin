@@ -82,7 +82,7 @@ export default function AbonnementsPage() {
             Offres d&apos;Abonnement xlibertine
           </h1>
           <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-            Débloquez toutes les fonctionnalités libertines : défloutage des photos, tchats illimités, albums privés et invitations VIP.
+            Débloquez tout : voir toutes les photos nettes (plus aucun flou), tchats illimités, albums privés et invitations VIP — avec un Passe Premium ou, au sommet, le Super Premium.
           </p>
         </div>
 
@@ -101,7 +101,7 @@ export default function AbonnementsPage() {
                 <tr className="border-b border-[#2C1B3D] text-zinc-400">
                   <th className="py-3 px-4 font-semibold">Fonctionnalité</th>
                   <th className="py-3 px-4 font-semibold text-center">Gratuit (0€)</th>
-                  <th className="py-3 px-4 font-semibold text-center text-[#E86B7A]">Pass Épicurien / Privilège / VIP (9 / 15 / 25 €/mois)</th>
+                  <th className="py-3 px-4 font-semibold text-center text-[#E86B7A]">Premium (Épicurien / Privilège) ou Super Premium (VIP) — 9 / 15 / 25 €/mois</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#2C1B3D] text-zinc-300">

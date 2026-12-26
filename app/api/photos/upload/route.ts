@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { utilisateurActuel } from '@/lib/auth-serveur';
 import { comRetomada, clienteDeEscrita, mensagensDeErroUpload } from '@/lib/upload-fallback';
 import { validateFileUpload } from '@/lib/validation';
+import { geraPreviewFotografia } from '@/lib/foto-visao';
 
 /**
  * POST /api/photos/upload
@@ -71,6 +72,15 @@ export async function POST(req: NextRequest) {
     const { data: urlData } = cliente.storage.from(bucket).getPublicUrl(uploadData.path);
     const url = urlData.publicUrl;
 
+    // Paywall (018): cópia DESFOCADA para o balde público photos-preview —
+    // é a única versão que um FREE/visitante vai receber. Falhar a cópia
+    // NUNCA falha o upload: url_preview fica null e o retro-completar
+    // cria-a depois.
+    const urlPreview = await geraPreviewFotografia(
+      Buffer.from(arrayBuffer),
+      uploadData.path
+    );
+
     // La photo de couverture décide de l'avatar affiché partout (chat,
     // liste de conversations). Si le membre n'a que des placeholders
     // d'avatar généré (api.dicebear.com, semés par les scripts de
@@ -90,14 +100,28 @@ export async function POST(req: NextRequest) {
     const isFirst = !temFotoReal;
     const ordem = (existentes ?? []).filter((p) => !isPlaceholder(p.url)).length;
 
-    const { error: insertError } = await comRetomada((c) =>
+    let { error: insertError } = await comRetomada((c) =>
       c.from('photos').insert({
         user_id: auth.user.id,
         url,
+        url_preview: urlPreview,
         is_cover: isFirst,
         display_order: ordem,
       })
     );
+
+    // Migração 018 ainda não colada: repete sem url_preview para o upload
+    // não morrer por causa de uma coluna que ainda não existe.
+    if (insertError && /url_preview|column/i.test(String((insertError as any).message ?? ''))) {
+      ({ error: insertError } = await comRetomada((c) =>
+        c.from('photos').insert({
+          user_id: auth.user.id,
+          url,
+          is_cover: isFirst,
+          display_order: ordem,
+        })
+      ));
+    }
 
     if (insertError) {
       console.error('Photo insert error:', insertError);

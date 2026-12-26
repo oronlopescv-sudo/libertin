@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { utilisateurActuel } from '@/lib/auth-serveur';
 import { comRetomada } from '@/lib/upload-fallback';
 import { apiError, apiSuccess } from '@/lib/api-response';
+import {
+  caminhoNoBaldeOriginais,
+  BUCKET_PREVIEW,
+  servidorDeFotos,
+} from '@/lib/foto-visao';
 
 /**
  * GET /api/photos — liste les photos du membre connecté.
@@ -12,6 +17,10 @@ import { apiError, apiSuccess } from '@/lib/api-response';
  * : clé de service tant qu'elle est exploitable, reprise par la session du
  * membre sinon — plutôt que d'échouer silencieusement quand seule la clé de
  * service est cassée.
+ *
+ * (018) As URLs devolvidas vêm ASSINADAS se a chave de serviço existe: as
+ * originais passam a viver num balde privado — as fotos de cada um
+ * continuam a abrir (são dele), sem depender de leitura pública.
  */
 
 export async function GET() {
@@ -34,7 +43,25 @@ export async function GET() {
       return apiError('Erreur lors de la récupération des photos', 500);
     }
 
-    return apiSuccess({ photos: photos ?? [] });
+    // assinatura por URL (só fotos do balde das originais; dicebear/externos
+    // ficam como estão).
+    const servico = servidorDeFotos();
+    const lista = await Promise.all(
+      (photos ?? []).map(async (p) => {
+        try {
+          const caminho = caminhoNoBaldeOriginais(p.url);
+          if (!caminho || !servico) return p;
+          const { data } = await servico.storage
+            .from('photos')
+            .createSignedUrl(caminho, 3600);
+          return data?.signedUrl ? { ...p, url: data.signedUrl } : p;
+        } catch {
+          return p;
+        }
+      })
+    );
+
+    return apiSuccess({ photos: lista });
   } catch (error) {
     console.error('[photos GET]', error);
     return apiError('Erreur interne', 500);
@@ -85,6 +112,16 @@ export async function DELETE(req: NextRequest) {
       if (storageError) {
         console.error('[photos DELETE] storage', storageError);
         // On continue : mieux vaut une ligne DB propre qu'un fichier orphelin bloquant.
+      }
+      // (018) A cópia desfocada (photos-preview) sai junto — senão ficaria
+      // um borrão órfão para sempre.
+      const servico = servidorDeFotos();
+      if (servico) {
+        try {
+          await servico.storage.from(BUCKET_PREVIEW).remove([path]);
+        } catch (e) {
+          console.warn('[photos DELETE] preview', e instanceof Error ? e.message : e);
+        }
       }
     }
 

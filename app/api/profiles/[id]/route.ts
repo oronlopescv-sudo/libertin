@@ -3,6 +3,12 @@ import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { utilisateurActuel } from '@/lib/auth-serveur';
 import { isPremium } from '@/lib/premium';
 import { createServiceRoleClient, ServiceRoleKeyManquanteError } from '@/lib/supabase';
+import {
+  lerFotosServico,
+  mapearFotosVisao,
+  servidorDeFotos,
+  type FotoVisao,
+} from '@/lib/foto-visao';
 
 /**
  * GET /api/profiles/[id] — perfil público de um membro.
@@ -11,16 +17,16 @@ import { createServiceRoleClient, ServiceRoleKeyManquanteError } from '@/lib/sup
  * "likedByMe" para o botão Like.
  *
  * Visitante sem sessão: vitrine pública (decisão do dono, 14-12) — vê
- * exactamente o que um membro FREE vê: os campos públicos e apenas a
- * foto de capa. A base de dados continua fechada a `anon` (015/017):
- * esta leitura corre NO SERVIDOR com a chave de serviço, e o PostgREST
- * nunca fica mais aberto do que está em produção.
+ * exactamente o que um membro FREE vê: os campos públicos e os fotos
+ * DESFOCADAS (paywall real 018). A base de dados continua fechada a
+ * `anon` (015/017): esta leitura corre NO SERVIDOR com a chave de
+ * serviço, e o PostgREST nunca fica mais aberto do que está em produção.
  *
- * Paywall « albums privés » aplicado AQUI, lado servidor (a UI só nunca
- * foi além de cosmético): fora de Premium, as URLs das fotos que não
- * são capa nunca saem do servidor — só o total (totalPhotos) informa
- * da existência das fotos reservadas. O bloqueio entre membros segue
- * a valer: do bloco do outro, o perfil «não existe» (404 genérico).
+ * Paywall « albums privés » AQUI, lado servidor: Premium recebe as
+ * originais por URL ASSINADA (1 h); FREE/visitante recebe só as cópias
+ * desfocadas do balde photos-preview — a URL da original nem sai do
+ * servidor. O bloqueio entre membros segue a valer: do bloco do outro,
+ * o perfil «não existe» (404 genérico).
  */
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -81,20 +87,25 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
     }
 
-    // Album photo (table photos). Paywall côté serveur : hors Premium,
-    // seules les photos de couverture sont renvoyées — pour les FREE
-    // comme pour les visiteurs (la vitrine ne voit pas plus qu'un FREE).
-    const { data: fotos } = await supabase
-      .from('photos')
-      .select('id, url, is_cover, display_order')
-      .eq('user_id', id)
-      .order('display_order', { ascending: true });
-    const todasFotos = fotos ?? [];
-    const todosFotosCount = todasFotos.length;
+    // Paywall das fotos (018): leitura por SERVIÇO (a tabela ficou
+    // fechada por política) e mapeamento pela classe do espectador.
     const premium = !visitante && isPremium(auth.user);
-    const photos = premium
-      ? todasFotos
-      : todasFotos.filter((p: any) => p.is_cover);
+    const espectadorId = visitante ? null : auth.user.id;
+    let todosFotosCount = 0;
+    let photos: FotoVisao[] = [];
+    if (servidorDeFotos()) {
+      const todasFotos = await lerFotosServico({
+        user_id: id,
+        ordenadoPorAlbum: true,
+      });
+      todosFotosCount = todasFotos.length;
+      photos = await mapearFotosVisao(todasFotos, {
+        id: espectadorId ?? '',
+        premium,
+      });
+    } else {
+      console.warn('[profiles/:id GET] sem chave de serviço — fotos omitidas (paywall fechado)');
+    }
 
     // Déjà liké ce profil ? (un visiteur n'a pas de like — il n'a pas de
     // session; le bouton le mène à la création de compte côté UI.)
@@ -124,10 +135,11 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
           isNsfw: !!profil.is_nsfw,
           createdAt: profil.created_at,
         },
-        photos: photos.map((p: any) => ({
+        photos: photos.map((p: FotoVisao) => ({
           id: p.id,
           url: p.url,
-          isCover: !!p.is_cover,
+          isCover: p.isCover,
+          desfocada: p.desfocada,
         })),
         totalPhotos: todosFotosCount,
         likedByMe: !!monLike,

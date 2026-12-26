@@ -3,6 +3,12 @@ import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { createServiceRoleClient } from '@/lib/supabase';
 import { utilisateurActuel, utilisateurPremium } from '@/lib/auth-serveur';
 import { sendEmailMensagem } from '@/lib/email';
+import { isPremium } from '@/lib/premium';
+import {
+  lerFotosServico,
+  mapearFotosVisao,
+  servidorDeFotos,
+} from '@/lib/foto-visao';
 
 /**
  * Messages d'un groupe.
@@ -24,19 +30,22 @@ import { sendEmailMensagem } from '@/lib/email';
  * ne changeait rien au chat (placeholder Unsplash affiché à la place).
  */
 async function fotosCapaAtuais(
-  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
-  ids: string[]
+  ids: string[],
+  espectador: { id: string; premium: boolean }
 ): Promise<Map<string, string>> {
   const mapa = new Map<string, string>();
   const unicos = [...new Set(ids.filter(Boolean))];
   if (unicos.length === 0) return mapa;
-  const { data } = await supabase
-    .from('photos')
-    .select('user_id, url')
-    .in('user_id', unicos)
-    .eq('is_cover', true);
-  (data ?? []).forEach((p: any) => {
-    if (p.url) mapa.set(p.user_id, p.url);
+  // Paywall 018: leitura por serviço + troca pela classe do espectador —
+  // quem paga recebe a original assinada; quem não paga, a cópia desfocada
+  // (a própria capa do espectador continua nítida).
+  const servico = servidorDeFotos();
+  if (!servico) return mapa;
+  const linhas = await lerFotosServico({ user_ids: unicos, apenasCapa: true });
+  const visuais = await mapearFotosVisao(linhas, espectador);
+  visuais.forEach((v, i) => {
+    const linha = linhas[i];
+    if (linha?.user_id && v.url) mapa.set(linha.user_id, v.url);
   });
   return mapa;
 }
@@ -102,16 +111,22 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ gro
     }
 
     // Avatars à jour : photo de couverture courante, snapshot en secours.
+    // (018) O fallback para as URLs antigas de `user_avatar` só vale para
+    // quem paga — um FREE não pode nunca receber a original por esse
+    // caminho: fica sem imagen (a cópia desfocada da capa entretém).
+    const premium = isPremium(auth.user);
     const fotos = await fotosCapaAtuais(
-      supabase,
-      (messages ?? []).map((m: any) => m.user_id)
+      (messages ?? []).map((m: any) => m.user_id),
+      { id: auth.user.id, premium }
     );
 
     return NextResponse.json({
       groupId,
       messages: (messages ?? []).map((row: any) => ({
         ...mapMessage(row),
-        userAvatar: fotos.get(row.user_id) ?? row.user_avatar ?? null,
+        userAvatar:
+          fotos.get(row.user_id) ??
+          (premium ? row.user_avatar ?? null : null),
       })),
     });
   } catch (err) {
@@ -214,7 +229,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ gro
     }
 
     // Photo de couverture actuelle de l'expéditeur (voir fotosCapaAtuais).
-    const fotosProximas = await fotosCapaAtuais(supabase, [auth.user.id]);
+    const fotosProximas = await fotosCapaAtuais([auth.user.id], {
+      id: auth.user.id,
+      premium: true,
+    });
 
     // Notifier les autres membres du groupe (best-effort : jamais bloquant).
     // Inseridas via service_role: a tabela não abre INSERT a membros (013) —

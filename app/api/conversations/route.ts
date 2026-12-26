@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
 import { utilisateurActuel, utilisateurPremium } from '@/lib/auth-serveur';
+import { isPremium } from '@/lib/premium';
+import {
+  lerFotosServico,
+  mapearFotosVisao,
+  servidorDeFotos,
+} from '@/lib/foto-visao';
 
 /**
  * GET /api/conversations — boîte de réception du membre connecté.
@@ -44,19 +50,29 @@ export async function GET() {
     const photoMap = new Map<string, string>();
 
     if (autresUserIds.length > 0) {
-      const [{ data: profils }, { data: photosCouverture }] = await Promise.all([
+      // Paywall 018: capas por serviço, trocadas pela classe do espectador.
+      const [{ data: profils }, servicoOk] = await Promise.all([
         supabase
           .from('profiles')
           .select('id, username, is_verified, is_active')
           .in('id', autresUserIds),
-        supabase
-          .from('photos')
-          .select('user_id, url')
-          .in('user_id', autresUserIds)
-          .eq('is_cover', true),
+        Promise.resolve(servidorDeFotos()),
       ]);
-      (profils ?? []).forEach((p: any) => profilsMap.set(p.id, p));
-      (photosCouverture ?? []).forEach((p: any) => photoMap.set(p.user_id, p.url));
+      if (servicoOk) {
+        const photosCouverture = await lerFotosServico({
+          user_ids: autresUserIds,
+          apenasCapa: true,
+        });
+        const visuais = await mapearFotosVisao(photosCouverture, {
+          id: auth.user.id,
+          premium: isPremium(auth.user),
+        });
+        visuais.forEach((v, i) => {
+          const linha = photosCouverture[i];
+          if (linha?.user_id && v.url) photoMap.set(linha.user_id, v.url);
+        });
+      }
+      profils?.forEach((p: any) => profilsMap.set(p.id, p));
     }
 
     // 4. Dernier message de chaque groupe (récupère les récents puis

@@ -10,9 +10,9 @@ import Link from 'next/link';
 import { useAuth } from '@/context/auth-context';
 
 const PLANOS_PREMIUM = [
-  { id: 'PASS_EPICURIEN', nome: 'Pass Épicurien', preco: '9 € / mois' },
-  { id: 'PASS_PRIVILEGE', nome: 'Pass Privilège', preco: '15 € / mois' },
-  { id: 'PASS_VIP', nome: 'Pass VIP Elite', preco: '25 € / mois' },
+  { id: 'PASS_EPICURIEN', nome: 'Pass Premium', preco: '9 € / mois' },
+  { id: 'PASS_PRIVILEGE', nome: 'Pass Premium+', preco: '15 € / mois' },
+  { id: 'PASS_VIP', nome: 'Pass Super Premium', preco: '25 € / mois' },
 ] as const;
 
 interface DashboardStats {

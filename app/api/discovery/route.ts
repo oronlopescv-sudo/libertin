@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { utilisateurActuel } from '@/lib/auth-serveur';
 import { createServerSupabaseClient } from '@/lib/supabase-server';
+import { isPremium } from '@/lib/premium';
+import {
+  lerFotosServico,
+  mapearFotosVisao,
+  servidorDeFotos,
+} from '@/lib/foto-visao';
 
 
 export async function GET(req: NextRequest) {
@@ -82,15 +88,21 @@ export async function GET(req: NextRequest) {
 
     // Photos de couverture des profils renvoyés (une requête groupée plutôt
     // qu'un join pour ne pas exclure les profils sans photo).
+    // Paywall 018: leitura por serviço; quem paga recebe a original por
+    // URL assinada, quem não paga recebe a cópia desfocada («photos-preview»)
+    // ou nada — a URL original nunca sai do servidor para um FREE.
     const userIds = (profiles || []).map((p: any) => p.id);
     const coverMap = new Map<string, string>();
     if (userIds.length > 0) {
-      const { data: covers } = await supabase
-        .from('photos')
-        .select('user_id, url')
-        .in('user_id', userIds)
-        .eq('is_cover', true);
-      (covers ?? []).forEach((c: any) => coverMap.set(c.user_id, c.url));
+      if (servidorDeFotos()) {
+        const covers = await lerFotosServico({ user_ids: userIds, apenasCapa: true });
+        const premium = isPremium(auth.user);
+        const visuais = await mapearFotosVisao(covers, { id: auth.user.id, premium });
+        visuais.forEach((v, i) => {
+          const linha = covers[i];
+          if (linha?.user_id && v.url) coverMap.set(linha.user_id, v.url);
+        });
+      }
     }
 
     // Calculer l'âge à partir de date_of_birth

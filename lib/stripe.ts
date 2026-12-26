@@ -47,7 +47,7 @@ export const SUBSCRIPTION_PLANS: AbonnementPlan[] = [
   },
   {
     id: 'PASS_EPICURIEN',
-    title: 'Pass Épicurien',
+    title: 'Pass Premium',
     durationMonths: 0,
     totalPrice: 9,
     pricePerMonth: 9.00,
@@ -62,7 +62,7 @@ export const SUBSCRIPTION_PLANS: AbonnementPlan[] = [
   },
   {
     id: 'PASS_PRIVILEGE',
-    title: 'Pass Privilège',
+    title: 'Pass Premium+',
     durationMonths: 0,
     totalPrice: 15,
     pricePerMonth: 15.00,
@@ -79,13 +79,13 @@ export const SUBSCRIPTION_PLANS: AbonnementPlan[] = [
   },
   {
     id: 'PASS_VIP',
-    title: 'Pass VIP Elite',
+    title: 'Pass Super Premium',
     durationMonths: 0,
     totalPrice: 25,
     pricePerMonth: 25.00,
     savings: 'Statut VIP Or permanent',
     features: [
-      'Toutes les fonctionnalités Pass Privilège',
+      'Toutes les fonctionnalités Pass Premium+',
       'Statut VIP Or permanent sur la communauté',
       'Conseiller libertin dédié pour vos sorties',
       'Aucune publicité & aucune restriction d\'envoi',

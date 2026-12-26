@@ -11,8 +11,10 @@ import { Heart, MessageSquare, ShieldCheck, MapPin, ArrowLeft, Flag, X, Crown, L
 
 interface Photo {
   id: string;
-  url: string;
+  url: string | null;
   isCover: boolean;
+  /** 018: a API entregou a cópia desfocada — quem paga recebe a nítida. */
+  desfocada: boolean;
 }
 
 interface ProfileDetail {
@@ -38,8 +40,10 @@ export default function ProfileDetailPage() {
 
   const [profil, setProfil] = useState<ProfileDetail | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
-  // Total de fotos do álbum: fora de Premium a API só entrega a capa (paywall
-  // no servidor) — totalPhotos > photos.length significa fotos reservadas.
+  // 018 — paywall real: quem não paga recebe TODAS as fotos desfocadas
+  // (a URL nítida nem sai do servidor). O aviso de compra aparece quando
+  // há fotos desfocadas — ou, antes da migração colada, quando a API
+  // ainda só entrega a capa.
   const [totalFotos, setTotalFotos] = useState(0);
   const [liked, setLiked] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -196,6 +200,9 @@ export default function ProfileDetailPage() {
     );
   }
 
+  const fotoEPropria = user?.id === profileId;
+  const haDesfocadas = photos.some((p) => p.desfocada);
+  const veAsFotos = isPremium || fotoEPropria;
   const photoCourante = photos[photoActive]?.url;
 
   return (
@@ -214,9 +221,26 @@ export default function ProfileDetailPage() {
 
         <div className="bg-[#1C102B] rounded-2xl border border-[#2C1B3D] overflow-hidden">
           {/* Photo principale */}
-          <div className="h-72 bg-gradient-to-br from-[#D4145A]/20 to-[#E86B7A]/20 flex items-center justify-center overflow-hidden">
+          <div className="h-72 bg-gradient-to-br from-[#D4145A]/20 to-[#E86B7A]/20 flex items-center justify-center overflow-hidden relative">
             {photoCourante ? (
-              <img src={photoCourante} alt={profil.username} className="w-full h-full object-cover" />
+              <>
+                <img
+                  src={photoCourante}
+                  alt={profil.username}
+                  className={`w-full h-full object-cover ${
+                    photos[photoActive]?.desfocada ? 'blur-md' : ''
+                  }`}
+                />
+                {photos[photoActive]?.desfocada && (
+                  <a
+                    href={user ? '/abonnements' : '/register'}
+                    className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 py-2.5 bg-black/55 text-white text-sm font-semibold hover:bg-black/70 transition"
+                  >
+                    <Lock className="w-4 h-4" />
+                    Ver net — passe Premium
+                  </a>
+                )}
+              </>
             ) : (
               <div className="flex flex-col items-center gap-3">
                 <AvatarIniciais nome={profil.username} className="w-20 h-20 border-2 border-white/20" fontSize="text-3xl" />
@@ -236,29 +260,41 @@ export default function ProfileDetailPage() {
                     i === photoActive ? 'border-[#D4145A]' : 'border-transparent'
                   }`}
                 >
-                  <img src={p.url} alt="" className="w-full h-full object-cover" />
+                  {p.url ? (
+                    <img
+                      src={p.url}
+                      alt=""
+                      className={`w-full h-full object-cover ${p.desfocada ? 'blur-md' : ''}`}
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-[#2C1B3D]">
+                      <Lock className="w-4 h-4 text-zinc-500" />
+                    </div>
+                  )}
                 </button>
               ))}
             </div>
           )}
 
-          {/* Paywall « albums privés » : a API só entrega a capa fora de
-              Premium; se o álbum tem mais fotos, mostra o aviso em vez de
-              fingir que elas estavam desfocadas. */}
-          {!isPremium && totalFotos > photos.length && (
+          {/* Paywall real (018): todas as fotos desfocadas / — passe para
+              ver nítidas. O próprio dono do perfil não vê banner. */}
+          {!veAsFotos && (haDesfocadas || totalFotos > photos.length) && (
             <div className="m-3 mt-0 p-4 rounded-xl bg-[#2C1B3D]/80 border border-[#3D2654] text-center space-y-2">
               <Lock className="w-6 h-6 text-[#D4145A] mx-auto" />
               <p className="text-sm font-semibold text-white">
-                {totalFotos - photos.length} photo{totalFotos - photos.length > 1 ? 's' : ''} supplémentaire
-                {totalFotos - photos.length > 1 ? 's' : ''} réservée
-                {totalFotos - photos.length > 1 ? 's' : ''} {user ? 'aux membres Premium' : 'aux membres'}
+                {totalFotos} photo{totalFotos !== 1 ? 's' : ''} floutée{totalFotos !== 1 ? 's' : ''} — seuls les
+                membres Premium ou Super Premium les voient nettes
               </p>
               <Link
                 href={user ? '/abonnements' : '/register'}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#D4145A] text-white text-xs font-bold shadow-md"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-[#D4145A] to-[#E86B7A] text-white text-xs font-bold shadow-md"
               >
                 <Crown className="w-4 h-4" />
-                <span>{user ? 'Déflouter (à partir de 9€/mois)' : 'Créer un compte gratuit'}</span>
+                <span>
+                  {user
+                    ? 'Voir net (à partir de 9€/mois)'
+                    : 'Créer un compte et voir net'}
+                </span>
               </Link>
             </div>
           )}
